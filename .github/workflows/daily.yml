@@ -1,0 +1,71 @@
+name: daily-quant-brain
+
+# 每天 UTC 23:40（北京时间 07:40）运行：
+# - 币安 00:00 UTC 日线已收盘、COMEX 黄金当日电子盘已结束（17:00 ET），当日数据完整
+# - GitHub Actions 免费定时任务（公开仓库不限分钟数；私有仓库每月 2000 分钟，本任务约 2~3 分钟/天）
+on:
+  schedule:
+    - cron: "40 23 * * *"
+  workflow_dispatch: {}      # 也可以在 Actions 页面手动触发
+
+concurrency:
+  group: daily-quant-brain
+  cancel-in-progress: false
+
+permissions:
+  contents: write            # 把日报 / 记忆库提交回仓库
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CJK fonts (matplotlib 图表中文)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run daily pipeline
+        env:
+          PYTHONIOENCODING: utf-8
+          # 可选：任意 OpenAI 兼容网关（不配则用规则模板生成点评）
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          # 可选推送（都不配则跳过）
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: python -m qbrain run --refresh
+
+      - name: Export D1 payload
+        run: python scripts/export_d1.py
+
+      - name: Commit reports & memory DB
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports memory exports
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "chore: daily report $(date -u +%F)"
+            git push
+          fi
+
+      - name: Push memory to Cloudflare Worker (optional)
+        if: ${{ vars.QBRAIN_WORKER_URL != '' }}
+        env:
+          WORKER_URL: ${{ vars.QBRAIN_WORKER_URL }}
+          INGEST_TOKEN: ${{ secrets.QBRAIN_INGEST_TOKEN }}
+        run: python scripts/export_d1.py --push "$WORKER_URL" --token "$INGEST_TOKEN"

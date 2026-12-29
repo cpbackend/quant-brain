@@ -1,0 +1,14 @@
+name = "quant-brain"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true          # 免费 *.workers.dev 子域名即可访问
+
+# 免费版每天 10 万次请求；本 Worker 只是“读记忆库 + 写入入口”，用量极小
+# 部署前：npx wrangler d1 create quant-brain  → 把返回的 database_id 填到下面
+[[d1_databases]]
+binding = "DB"
+database_name = "quant-brain"
+database_id = "e12be926-e415-4188-92c5-54452cfd0d39"
+
+[vars]
+# 不要把令牌写在这里；用 `npx wrangler secret put INGEST_TOKEN` 写入加密 Secret
