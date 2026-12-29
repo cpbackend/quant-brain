@@ -133,10 +133,16 @@ Windows 也可以直接双击 `run_daily.cmd`（先 `set QBRAIN_PROXY=http://127
 > **✅ 部署状态（2026-12-29 已完成）**
 > - Worker 地址：`https://quant-brain.cpbackend.workers.dev`（`/api/latest`、`/api/memories`、`/api/factors`、`/api/signals` 等接口已实测可用；无令牌写入返回 401）
 > - D1 数据库：`quant-brain`，ID `e12be926-e415-4188-92c5-54452cfd0d39`，区域 EEUR（已写入 `worker/wrangler.toml`，5 张表已建好）
-> - 写入令牌 `INGEST_TOKEN` 已通过 `wrangler secret put` 写入 Worker；本地副本在 `worker/.dev.vars`（已 gitignore，勿提交）。在 GitHub 仓库使用时，把同一个值填到 **Settings → Secrets → Actions → `QBRAIN_INGEST_TOKEN`**，并新增 Variable `QBRAIN_WORKER_URL = https://quant-brain.cpbackend.workers.dev`
+> - 写入令牌 `INGEST_TOKEN` 已通过 `wrangler secret put` 写入 Worker；本地副本在 `worker/.dev.vars`（已 gitignore，勿提交）
 > - 首次推送已完成：run `20261228T153529Z`（memories 2 / factor_stats 38 / backtests 10，共 52 条语句）
 > - 以后本机重新推送：`.\.venv\Scripts\python.exe scripts\export_d1.py --push https://quant-brain.cpbackend.workers.dev --token <INGEST_TOKEN>`
 > - 重新部署 Worker（需先在 `worker/` 目录 `npx wrangler login` 或设 `CLOUDFLARE_API_TOKEN`）：`npx wrangler deploy`
+
+> **✅ GitHub Actions 自动化（2026-12-29 已上线并验证）**
+> - 仓库：`https://github.com/cpbackend/quant-brain`（Public；授权登录的 GitHub 账号为 `cpbackend`）
+> - 仓库 Secret `QBRAIN_INGEST_TOKEN`（= Worker `INGEST_TOKEN`）与 Variable `QBRAIN_WORKER_URL = https://quant-brain.cpbackend.workers.dev` 已配置好
+> - 定时：每天 UTC 23:40（北京时间 07:40），`workflow_dispatch` 可手动触发
+> - 首次手动触发验证成功（Actions run 52479823129，2026-12-29 16:16）：自动生成 2026-12-29 日报并提交 `chore: daily report 2026-12-29`，同时推送 D1（run `20261229T081601Z`）
 
 ```bash
 # 1) 安装 wrangler 并登录（会打开浏览器授权你的 Cloudflare 账号）
